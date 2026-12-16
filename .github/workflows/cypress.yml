@@ -2,7 +2,6 @@
 name: Cypress UI and API Automation
 
 on:
-
   push:
     branches:
       - main
@@ -18,56 +17,67 @@ permissions:
 
 jobs:
 
-  ui-tests:
-    name: Cypress UI Tests
+  cypress-automation:
+
+    name: Cypress UI + API Execution
+
     runs-on: ubuntu-latest
 
     steps:
+
+      # 1. Checkout source code
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      # 2. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
+      # 3. Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      - name: Create Report Directory
-        run: mkdir -p cypress/reports
-
-      - name: Execute UI Automation
+      # 4. Create report directories
+      - name: Create Report Directories
         run: |
-          npx cypress run \
-            --browser chrome \
-            --spec "cypress/e2e/ui/**/*.cy.ts"
+          mkdir -p cypress/reports
+          mkdir -p cypress/screenshots
+          mkdir -p cypress/videos
+
+      # 5. Execute ALL UI and API tests
+      - name: Execute Cypress UI and API Tests
+        run: |
+          npx cypress run --browser chrome
         env:
           CYPRESS_BASE_URL: ${{ vars.CYPRESS_BASE_URL }}
           API_URL: ${{ vars.API_URL }}
 
-      - name: Verify UI Report Files
-        if: always()
-        run: |
-          echo "Checking UI report files..."
+      # 6. Generate HTML ONLY if all tests pass
+      - name: Generate HTML Report
+        if: success()
+        run: npm run report:generate
 
-          if [ -d "cypress/reports" ]; then
-            find cypress/reports -type f
+      # 7. Verify generated reports
+      - name: Verify HTML Report
+        if: success()
+        run: |
+          if [ -f "cypress/reports/index.html" ]; then
+            echo "HTML report generated successfully"
+            ls -lh cypress/reports/index.html
           else
-            echo "Report directory not found"
+            echo "ERROR: HTML report was not generated"
+            exit 1
           fi
 
-          echo "Checking screenshots and videos..."
-
-          find cypress/screenshots -type f 2>/dev/null || true
-          find cypress/videos -type f 2>/dev/null || true
-
-      - name: Upload UI HTML Reports and Artifacts
+      # 8. Upload all available artifacts
+      - name: Upload Cypress Execution Artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: cypress-ui-reports
+          name: cypress-automation-reports
           path: |
             cypress/reports/**
             cypress/screenshots/**
@@ -75,53 +85,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  api-tests:
-    name: Cypress API Tests
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install Dependencies
-        run: npm ci
-
-      - name: Create Report Directory
-        run: mkdir -p cypress/reports
-
-      - name: Execute API Automation
-        run: |
-          npx cypress run \
-            --spec "cypress/e2e/api/**/*.cy.ts"
-        env:
-          CYPRESS_BASE_URL: ${{ vars.CYPRESS_BASE_URL }}
-          API_URL: ${{ vars.API_URL }}
-
-      - name: Verify API Report Files
+      # 9. Final execution status
+      - name: Execution Summary
         if: always()
         run: |
-          echo "Checking API report files..."
-
-          if [ -d "cypress/reports" ]; then
-            find cypress/reports -type f
-          else
-            echo "Report directory not found"
-          fi
-
-      - name: Upload API HTML Reports and Artifacts
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: cypress-api-reports
-          path: |
-            cypress/reports/**
-            cypress/screenshots/**
-            cypress/videos/**
-          if-no-files-found: warn
-          retention-days: 14
+          echo "Cypress UI and API execution completed."
+          echo "Check previous steps for execution and report status."
