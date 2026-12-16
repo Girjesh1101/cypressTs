@@ -19,7 +19,7 @@ jobs:
 
   cypress-automation:
 
-    name: Cypress UI + API Execution
+    name: Cypress UI + API Automation
 
     runs-on: ubuntu-latest
 
@@ -40,40 +40,43 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      # 4. Create report directories
-      - name: Create Report Directories
+      # 4. Clean previous execution reports
+      - name: Prepare Report Directory
         run: |
+          rm -rf cypress/reports
           mkdir -p cypress/reports
-          mkdir -p cypress/screenshots
-          mkdir -p cypress/videos
 
-      # 5. Execute ALL UI and API tests
-      - name: Execute Cypress UI and API Tests
+      # 5. Execute all UI and API tests
+      - name: Execute Cypress Tests
+        id: cypress-tests
         run: |
           npx cypress run --browser chrome
         env:
           CYPRESS_BASE_URL: ${{ vars.CYPRESS_BASE_URL }}
           API_URL: ${{ vars.API_URL }}
 
-      # 6. Generate HTML ONLY if all tests pass
+      # 6. Generate HTML report regardless of test result
       - name: Generate HTML Report
-        if: success()
-        run: npm run report:generate
+        if: always()
+        run: |
+          echo "Generating Cypress HTML report..."
 
-      # 7. Verify generated reports
+          npm run report:generate
+
+      # 7. Verify HTML report
       - name: Verify HTML Report
-        if: success()
+        if: always()
         run: |
           if [ -f "cypress/reports/index.html" ]; then
             echo "HTML report generated successfully"
             ls -lh cypress/reports/index.html
           else
-            echo "ERROR: HTML report was not generated"
+            echo "ERROR: HTML report not found"
             exit 1
           fi
 
-      # 8. Upload all available artifacts
-      - name: Upload Cypress Execution Artifacts
+      # 8. Upload reports regardless of test result
+      - name: Upload Cypress Reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -86,8 +89,8 @@ jobs:
           retention-days: 14
 
       # 9. Final execution status
-      - name: Execution Summary
+      - name: Final Execution Status
         if: always()
         run: |
-          echo "Cypress UI and API execution completed."
-          echo "Check previous steps for execution and report status."
+          echo "Cypress automation execution completed."
+          echo "Check test execution and report generation logs."
