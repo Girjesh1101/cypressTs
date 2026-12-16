@@ -1,11 +1,15 @@
+
 name: Cypress UI and API Automation
 
 on:
+
   push:
-    branches: [main]
+    branches:
+      - main
 
   pull_request:
-    branches: [main]
+    branches:
+      - main
 
   workflow_dispatch:
 
@@ -31,40 +35,45 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Prepare Report Directory
-        run: |
-          rm -rf cypress/reports
-          mkdir -p cypress/reports
+      - name: Create Report Directory
+        run: mkdir -p cypress/reports
 
-      - name: Execute UI Tests
-        run: npm run cy:ui
+      - name: Execute UI Automation
+        run: |
+          npx cypress run \
+            --browser chrome \
+            --spec "cypress/e2e/ui/**/*.cy.ts"
         env:
           CYPRESS_BASE_URL: ${{ vars.CYPRESS_BASE_URL }}
+          API_URL: ${{ vars.API_URL }}
 
-      - name: Generate UI HTML Report
+      - name: Verify UI Report Files
         if: always()
         run: |
-          if compgen -G "cypress/reports/*.json" > /dev/null; then
-            npm run report:merge
-            npm run report:html
+          echo "Checking UI report files..."
+
+          if [ -d "cypress/reports" ]; then
+            find cypress/reports -type f
           else
-            echo "No Mochawesome JSON reports found"
+            echo "Report directory not found"
           fi
 
-      - name: Upload UI Test Results
+          echo "Checking screenshots and videos..."
+
+          find cypress/screenshots -type f 2>/dev/null || true
+          find cypress/videos -type f 2>/dev/null || true
+
+      - name: Upload UI HTML Reports and Artifacts
         if: always()
         uses: actions/upload-artifact@v4
-
         with:
-            name: cypress-ui-reports
-
-            path: |
-                cypress/reports/**
-                cypress/screenshots/**
-                cypress/videos/**
-
-            if-no-files-found: warn
-            retention-days: 14
+          name: cypress-ui-reports
+          path: |
+            cypress/reports/**
+            cypress/screenshots/**
+            cypress/videos/**
+          if-no-files-found: warn
+          retention-days: 14
 
   api-tests:
     name: Cypress API Tests
@@ -83,37 +92,36 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Prepare Report Directory
-        run: |
-          rm -rf cypress/reports
-          mkdir -p cypress/reports
+      - name: Create Report Directory
+        run: mkdir -p cypress/reports
 
-      - name: Execute API Tests
-        run: npm run cy:api
+      - name: Execute API Automation
+        run: |
+          npx cypress run \
+            --spec "cypress/e2e/api/**/*.cy.ts"
         env:
+          CYPRESS_BASE_URL: ${{ vars.CYPRESS_BASE_URL }}
           API_URL: ${{ vars.API_URL }}
 
-      - name: Generate API HTML Report
+      - name: Verify API Report Files
         if: always()
         run: |
-          if compgen -G "cypress/reports/*.json" > /dev/null; then
-            npm run report:merge
-            npm run report:html
+          echo "Checking API report files..."
+
+          if [ -d "cypress/reports" ]; then
+            find cypress/reports -type f
           else
-            echo "No Mochawesome JSON reports found"
+            echo "Report directory not found"
           fi
 
-      - name: Upload API Test Results
+      - name: Upload API HTML Reports and Artifacts
         if: always()
         uses: actions/upload-artifact@v4
-
         with:
-            name: cypress-api-reports
-
-            path: |
-                cypress/reports/**
-                cypress/screenshots/**
-                cypress/videos/**
-
-            if-no-files-found: warn
-            retention-days: 14
+          name: cypress-api-reports
+          path: |
+            cypress/reports/**
+            cypress/screenshots/**
+            cypress/videos/**
+          if-no-files-found: warn
+          retention-days: 14
